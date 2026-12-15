@@ -14,10 +14,26 @@ show everywhere the game shows rack names.
 - [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS/releases) 4.0.0 or newer
 - [DCT ModKit](https://github.com/MajinBarx/DCTModKit) 0.6.1 or newer
 
+The [DCT Launcher](https://github.com/MajinBarx/DCT-Launcher) can install UE4SS and the DCT ModKit for you.
+
 ## Installation
 
+### With the DCT Launcher (easiest)
+
+1. Download `DCT-Launcher.exe` from the [DCT Launcher releases](https://github.com/MajinBarx/DCT-Launcher/releases)
+   and start it. It needs no installation.
+2. Choose **Install mod support**. This installs UE4SS and the DCT ModKit.
+3. Download `RackRenamer-<version>.zip` from this repository's [releases](https://github.com/p0st21/RACK-renamer/releases)
+   and drop the ZIP into the launcher's window.
+4. Start the game.
+
+The launcher can also turn the mod off or remove it again; to update, drop the newer ZIP in. It is a separate
+community project; see its README for details.
+
+### By hand
+
 1. Install UE4SS and DCT ModKit (see the [DCT ModKit README](https://github.com/MajinBarx/DCTModKit#installation)).
-2. Copy the `RackRenamer` folder into the `DCTMods` folder of the game:
+2. Copy the `RackRenamer` folder (unzip the release ZIP) into the `DCTMods` folder of the game:
    ```
    DataCenter Tycoon/
      DCTMods/
