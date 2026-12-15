@@ -220,7 +220,7 @@ local function build_select(m, list)
   local function detail_of(r)
     local d = r.custom == "" and "Automatic name" or ("Automatic name: " .. r.auto)
     local g = R.group_label(r.group)
-    return d .. (g == "" and ", no group" or (", group " .. g))
+    return d .. (g == R.NO_GROUP and ", no group" or (", group " .. g))
   end
 
   if view == "map" then
@@ -402,7 +402,8 @@ DCT.test("pattern rendering", function(check)
   check.equal(render("Row A-{n:02}", 3), "Row A-03", "padded number")
   check.equal(render("{n}", 1, { start = 10 }), "10", "start number")
   check.equal(render("{old} / {auto} / g{group}"), "Rack 02 / Rack 02 / gC", "all placeholders")
-  check.equal(R.group_label(0), "", "group 0 is no group")
+  check.equal(R.group_label(0), "NOGROUP", "group 0 is NOGROUP")
+  check.ok(R.rack_matches("group nogroup", { shown = "x", auto = "x", group = 0 }), "filter NOGROUP")
   check.equal(R.group_label(1), "A", "group 1 is A")
   check.ok(R.rack_matches("group c", rack), "filter by group letter")
   check.ok(not R.rack_matches("group a", rack), "group filter is exact")

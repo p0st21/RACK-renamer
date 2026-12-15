@@ -65,7 +65,7 @@ Every change asks for confirmation first. After it, the menu closes and the game
 | `{n:02}` or `{n:3}` | Running number with leading zeros | `01`, `02` / `001`, `002` |
 | `{old}` | The name the rack has now | `Rack 01` |
 | `{auto}` | The game's automatic name | `Rack 01` |
-| `{group}` | The rack's group letter, empty without a group | `A` |
+| `{group}` | The rack's group letter, `NOGROUP` without a group | `A` |
 | `{{` and `}}` | A literal `{` or `}` | |
 | `find=>replace` | Replaces every `find` in the current name (case-sensitive) | `Rack=>Server`: `Rack 01` → `Server 01` |
 
