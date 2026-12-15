@@ -37,8 +37,8 @@ Mods load when the game starts: after installing or updating, restart the game, 
 Load a save and press **Ctrl+R**.
 
 **Step 1: pick racks.** Every server rack is listed, sorted by its automatic name (Rack 2 before Rack 10). Type in the
-field to filter by name, automatic name or group (`group 2`). Click a rack to pick it, or use **Pick all matching**.
-Then press **Next**.
+field to filter by name, automatic name or group (`group B`, or `group none` for racks without one). Click a rack to
+pick it, or use **Pick all matching**. Then press **Next**.
 
 **Step 2: name them.** Type a pattern. The preview shows every new name next to the old one, how many racks change,
 and warns when a name would be used by more than one rack. Then:
@@ -58,11 +58,11 @@ Every change asks for confirmation first. After it, the menu closes and the game
 | `{n:02}` or `{n:3}` | Running number with leading zeros | `01`, `02` / `001`, `002` |
 | `{old}` | The name the rack has now | `Rack 01` |
 | `{auto}` | The game's automatic name | `Rack 01` |
-| `{group}` | The rack's group number | `0` |
+| `{group}` | The rack's group letter, `NOGROUP` without a group | `A` |
 | `{{` and `}}` | A literal `{` or `}` | |
 | `find=>replace` | Replaces every `find` in the current name (case-sensitive) | `Rack=>Server`: `Rack 01` → `Server 01` |
 
-Examples: `Row A-{n:02}` → `Row A-01`, `Row A-02`, ...; `{auto} (G{group})` → `Rack 01 (G0)`.
+Examples: `Row A-{n:02}` → `Row A-01`, `Row A-02`, ...; `{auto} ({group})` → `Rack 01 (A)`.
 
 ## Settings
 

@@ -15,7 +15,7 @@ cfg.max_length = math.max(8, math.min(256, cfg.max_length))
 
 local LIMIT = 80          -- rows shown at most; picking "all matching" still covers every match
 local HINTS = {
-  select = "Filter racks, e.g. rack 1 or group 2",
+  select = "Filter racks, e.g. rack 1 or group B",
   name = "New name, e.g. Row A-{n:02} or Rack=>Server",
 }
 
@@ -183,7 +183,7 @@ local function build_select(m, list)
   for _, r in ipairs(list) do
     has_storage = has_storage or r.storage
     if (show_storage or not r.storage)
-      and R.matches(texts.select, r.shown, r.auto, "group " .. tostring(r.group)) then
+      and R.rack_matches(texts.select, r) then
       visible[#visible + 1] = r
     end
   end
@@ -198,7 +198,8 @@ local function build_select(m, list)
   for i = 1, math.min(#visible, LIMIT) do
     local r = visible[i]
     local detail = r.custom == "" and "Automatic name" or ("Automatic name: " .. r.auto)
-    detail = detail .. ", group " .. tostring(r.group)
+    local g = R.group_label(r.group)
+    detail = detail .. (g == R.NO_GROUP and ", no group" or (", group " .. g))
     m:item(r.shown, detail, picked[r.key] and "Picked" or nil, function()
       picked[r.key] = not picked[r.key] or nil
       note = nil
@@ -233,7 +234,7 @@ local function build_name(m, list)
   local chosen = picked_list(list)
   local writable, why = can_write()
   m:text(string.format("Step 2 of 2: name %d picked rack%s. Placeholders: {n} number, {n:02} two digits, "
-    .. "{old} current name, {auto} automatic name, {group} group. Or find=>replace.",
+    .. "{old} current name, {auto} automatic name, {group} group letter. Or find=>replace.",
     #chosen, #chosen == 1 and "" or "s"))
   if not writable then m:text(why) end
   if note then m:text(note) end
@@ -330,7 +331,14 @@ DCT.test("pattern rendering", function(check)
   end
   check.equal(render("Row A-{n:02}", 3), "Row A-03", "padded number")
   check.equal(render("{n}", 1, { start = 10 }), "10", "start number")
-  check.equal(render("{old} / {auto} / g{group}"), "Rack 02 / Rack 02 / g3", "all placeholders")
+  check.equal(render("{old} / {auto} / g{group}"), "Rack 02 / Rack 02 / gC", "all placeholders")
+  check.equal(R.group_label(0), "NOGROUP", "group 0 is NOGROUP")
+  check.equal(R.group_label(1), "A", "group 1 is A")
+  check.ok(R.rack_matches("group c", rack), "filter by group letter")
+  check.ok(not R.rack_matches("group a", rack), "group filter is exact")
+  check.ok(R.rack_matches("group none", { shown = "x", auto = "x", group = 0 }), "filter racks without a group")
+  check.ok(R.rack_matches("group nogroup", { shown = "x", auto = "x", group = 0 }), "filter NOGROUP")
+  check.ok(R.rack_matches("rack group c", rack), "group and name words together")
   check.equal(render("Rack=>Server"), "Server 02", "find and replace")
   check.equal(render("z=>b"), "Rack 02", "replace without match")
   check.equal(render("{{x}}"), "{x}", "literal braces")
