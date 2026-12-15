@@ -1,0 +1,17 @@
+{
+  "id": "RackRenamer",
+  "name": "Rack Renamer",
+  "version": "0.1.0",
+  "author": "Alastair",
+  "description": "Rename many server racks at once: pick racks, then give them names from a pattern such as 'Row A-{n:02}', or find and replace. Ctrl+R opens it (change the key if you use UE4SS hot reload, which also uses Ctrl+R). Uses the game's own rename, so names are saved like normal renames.",
+  "min_modkit": "0.6.1",
+  "multiplayer": "host_only",
+  "settings": [
+    { "key": "key", "type": "key", "default": "R", "label": { "en": "Menu key" } },
+    { "key": "ctrl", "type": "bool", "default": true, "label": { "en": "Hold Ctrl with the menu key" } },
+    { "key": "start", "type": "number", "default": 1, "min": 0, "max": 9999, "step": 1,
+      "label": { "en": "First number for {n}" } },
+    { "key": "max_length", "type": "number", "default": 64, "min": 8, "max": 256, "step": 1,
+      "label": { "en": "Longest name" }, "help": { "en": "Longer names are cut off." } }
+  ]
+}

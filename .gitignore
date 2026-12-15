@@ -1,2 +1,4 @@
 # Upstream DCTModKit clone (reference only; update with git pull inside it)
 /DCTModKit/
+# Machine-specific MCP config (points at the local game install)
+/.mcp.json
