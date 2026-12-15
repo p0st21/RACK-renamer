@@ -1,9 +1,11 @@
 -- Rack Renamer: rename many server racks at once.
 --
--- Step 1: pick racks (filter by typing, click to pick). Step 2: type a name pattern, check the preview, apply.
+-- Step 1: pick racks on a map of the hall or in a list (filter by typing, click to pick). Step 2: type a name
+-- pattern, check the preview, apply.
 -- Renaming goes through the game's own DCTPlayerController:ServerRenameRack, like a rename in the game's UI:
 -- it sets the rack's CustomRackName, is saved with the game, and the rack shows it everywhere.
 local R = require("renamer")
+local Map = require("mapview")
 
 local cfg = DCT.config({ key = "R", ctrl = true, start = 1, max_length = 64 })
 if type(cfg.key) ~= "string" or cfg.key == "" then cfg.key = "R" end
@@ -15,7 +17,7 @@ cfg.max_length = math.max(8, math.min(256, cfg.max_length))
 
 local LIMIT = 80          -- rows shown at most; picking "all matching" still covers every match
 local HINTS = {
-  select = "Filter racks, e.g. rack 1 or group 2",
+  select = "Filter racks, e.g. rack 1 or group B",
   name = "New name, e.g. Row A-{n:02} or Rack=>Server",
 }
 
@@ -25,6 +27,10 @@ local picked = {}                           -- full object name -> true (only va
 local show_storage = false
 local note = nil                            -- one line of feedback for the player
 local last = nil                            -- last change, for undo: { { key, before }, ... }
+local view = "map"                          -- step 1 shows "map" or "list"
+local map_state = { zoom = 1, pan_u = 0, pan_v = 0, follow = true, rot = 0 }
+local map_order = true                      -- step 2: number the racks in map order (else by automatic name)
+local MAP_W, MAP_H = 760, 330
 local menu
 
 -- Game side ----------------------------------------------------------------------------------------
@@ -41,7 +47,23 @@ local function read_rack(r)
       storage = r:GetClass():GetFName():ToString():lower():find("storage", 1, true) ~= nil,
     }
   end)
-  return ok and info or nil
+  if not ok then return nil end
+  pcall(function()                          -- where it stands, for the map; without it the rack is list-only
+    local o, e = {}, {}
+    r:GetActorBounds(false, o, e, false)
+    if o.X and e.X then info.foot = Map.footprint(o.X, o.Y, e.X, e.Y, r:K2_GetActorRotation().Yaw) end
+  end)
+  return info
+end
+
+-- Where the local player stands and looks, for the map. nil when there is no pawn.
+local function player_view()
+  local ok, p = pcall(function()
+    local pc = DCT.player()
+    local l = pc:K2_GetPawn():K2_GetActorLocation()
+    return { x = l.X, y = l.Y, yaw = pc:GetControlRotation().Yaw }
+  end)
+  return ok and p or nil
 end
 
 -- Every rack of the current world, sorted by its automatic name. Read fresh every time: racks are new
@@ -183,27 +205,60 @@ local function build_select(m, list)
   for _, r in ipairs(list) do
     has_storage = has_storage or r.storage
     if (show_storage or not r.storage)
-      and R.matches(texts.select, r.shown, r.auto, "group " .. tostring(r.group)) then
+      and R.rack_matches(texts.select, r) then
       visible[#visible + 1] = r
     end
   end
-  m:text(string.format("Step 1 of 2: pick racks. %d racks, %d match, %d picked. Click a rack to pick it.",
+  m:text(string.format("Step 1 of 2: pick racks. %d racks, %d match, %d picked.",
     #list, #visible, #picked_list(list)))
   if note then m:text(note) end
   if has_storage then
     m:toggle("Show storage racks", function() return show_storage end,
       function(v) show_storage = v; menu:refresh() end)
   end
-  if #visible > LIMIT then m:text(string.format("The first %d are shown. Type to narrow the list.", LIMIT)) end
-  for i = 1, math.min(#visible, LIMIT) do
-    local r = visible[i]
-    local detail = r.custom == "" and "Automatic name" or ("Automatic name: " .. r.auto)
-    detail = detail .. ", group " .. tostring(r.group)
-    m:item(r.shown, detail, picked[r.key] and "Picked" or nil, function()
-      picked[r.key] = not picked[r.key] or nil
-      note = nil
-      menu:refresh()
-    end)
+
+  local function detail_of(r)
+    local d = r.custom == "" and "Automatic name" or ("Automatic name: " .. r.auto)
+    local g = R.group_label(r.group)
+    return d .. (g == "" and ", no group" or (", group " .. g))
+  end
+
+  if view == "map" then
+    local filtering = texts.select:match("%S") ~= nil
+    local matching, items = {}, {}
+    for _, r in ipairs(visible) do matching[r.key] = true end
+    for _, r in ipairs(list) do
+      if r.foot and (show_storage or not r.storage) then
+        items[#items + 1] = { key = r.key, shown = r.shown, detail = detail_of(r), foot = r.foot,
+          picked = picked[r.key], match = not filtering or matching[r.key] }
+      end
+    end
+    Map.draw(m, {
+      UI = DCT.ui, items = items, state = map_state, width = MAP_W, height = MAP_H, player = player_view(),
+      on_pick = function(it) picked[it.key] = not picked[it.key] or nil; note = nil; menu:refresh() end,
+      on_range = function(range)              -- with a filter typed, only the matching racks in the range
+        local n = 0
+        for _, it in ipairs(range) do
+          if it.match then picked[it.key] = true; n = n + 1 end
+        end
+        note = string.format("Picked %d rack%s in the range.", n, n == 1 and "" or "s")
+        menu:refresh()
+      end,
+      on_list_view = function() view = "list"; menu:refresh() end,
+      refresh = function() menu:refresh() end,
+    })
+  else
+    m:button("Map", "Secondary", function() view = "map"; menu:refresh() end)
+    m:text("Click a rack to pick it.")
+    if #visible > LIMIT then m:text(string.format("The first %d are shown. Type to narrow the list.", LIMIT)) end
+    for i = 1, math.min(#visible, LIMIT) do
+      local r = visible[i]
+      m:item(r.shown, detail_of(r), picked[r.key] and "Picked" or nil, function()
+        picked[r.key] = not picked[r.key] or nil
+        note = nil
+        menu:refresh()
+      end)
+    end
   end
 
   m:button("Pick all matching", "Secondary", function()
@@ -229,14 +284,29 @@ local function build_select(m, list)
   end)
 end
 
+-- The picked racks in the order {n} counts them: as read on the map (rows top to bottom, left to right, the map
+-- turned as in step 1), or by automatic name. Racks without a place on the map come last.
+local function in_number_order(chosen)
+  if not map_order then return chosen end
+  local placed, rest = {}, {}
+  for _, r in ipairs(chosen) do
+    if r.foot then placed[#placed + 1] = r else rest[#rest + 1] = r end
+  end
+  local out = Map.reading_order(Map.angle(map_state, player_view()), placed)
+  for _, r in ipairs(rest) do out[#out + 1] = r end
+  return out
+end
+
 local function build_name(m, list)
-  local chosen = picked_list(list)
+  local chosen = in_number_order(picked_list(list))
   local writable, why = can_write()
   m:text(string.format("Step 2 of 2: name %d picked rack%s. Placeholders: {n} number, {n:02} two digits, "
-    .. "{old} current name, {auto} automatic name, {group} group. Or find=>replace.",
+    .. "{old} current name, {auto} automatic name, {group} group letter. Or find=>replace.",
     #chosen, #chosen == 1 and "" or "s"))
   if not writable then m:text(why) end
   if note then m:text(note) end
+  m:toggle("Number in map order (rows from the top, left to right)", function() return map_order end,
+    function(v) map_order = v; menu:refresh() end)
 
   local spec, err = nil, nil
   if texts.name:match("%S") then spec, err = R.parse(texts.name) end
@@ -318,6 +388,7 @@ end
 -- Racks are new objects after every load: picks and undo of the old world mean nothing there.
 DCT.on("map_loaded", function()
   picked, last, note, mode, confirm = {}, nil, nil, "select", nil
+  map_state.pan_u, map_state.pan_v, map_state.anchor = 0, 0, nil
 end)
 
 -- Tests for the MCP bridge (run_tests). They change nothing in the game.
@@ -330,7 +401,13 @@ DCT.test("pattern rendering", function(check)
   end
   check.equal(render("Row A-{n:02}", 3), "Row A-03", "padded number")
   check.equal(render("{n}", 1, { start = 10 }), "10", "start number")
-  check.equal(render("{old} / {auto} / g{group}"), "Rack 02 / Rack 02 / g3", "all placeholders")
+  check.equal(render("{old} / {auto} / g{group}"), "Rack 02 / Rack 02 / gC", "all placeholders")
+  check.equal(R.group_label(0), "", "group 0 is no group")
+  check.equal(R.group_label(1), "A", "group 1 is A")
+  check.ok(R.rack_matches("group c", rack), "filter by group letter")
+  check.ok(not R.rack_matches("group a", rack), "group filter is exact")
+  check.ok(R.rack_matches("group none", { shown = "x", auto = "x", group = 0 }), "filter racks without a group")
+  check.ok(R.rack_matches("rack group c", rack), "group and name words together")
   check.equal(render("Rack=>Server"), "Server 02", "find and replace")
   check.equal(render("z=>b"), "Rack 02", "replace without match")
   check.equal(render("{{x}}"), "{x}", "literal braces")
@@ -344,6 +421,26 @@ DCT.test("pattern rendering", function(check)
   check.ok(not R.natural_less("Rack 1", "Rack 1"), "natural sort equal")
   check.ok(R.matches("rack 1", "Rack 10", "Rack 10"), "filter words")
   check.ok(not R.matches("rack 3", "Rack 10"), "filter excludes")
+end)
+
+DCT.test("map geometry", function(check)
+  local function near(a, b) return math.abs(a - b) < 0.01 end
+  local u, v = Map.to_map(0, 100, 0)                       -- facing +X: a point ahead is up
+  check.ok(near(u, 0) and near(v, -100), "ahead is up")
+  u, v = Map.to_map(0, 0, 100)                             -- +Y is to the right when facing +X
+  check.ok(near(u, 100) and near(v, 0), "right is right")
+  u, v = Map.to_map(180, 100, 0)                           -- facing -X: +X is behind
+  check.ok(near(u, 0) and near(v, 100), "behind is down")
+  check.equal(Map.angle({ follow = true, rot = 0 }, { yaw = 170 }), 180, "view snaps to 90 degrees")
+  check.equal(Map.angle({ follow = false, rot = 1 }, { yaw = 170 }), 90, "fixed map with one rotate")
+  local function rack(k, x, y) return { k = k, foot = Map.footprint(x, y, 55, 32, 0) } end
+  -- Two rows facing +X: the row further ahead (x = 500) is read first, each row left (-Y) to right.
+  local order = Map.reading_order(0, { rack("b2", 0, 100), rack("a1", 500, -100), rack("b1", 0, -100), rack("a2", 500, 100) })
+  local keys = {}
+  for i, r in ipairs(order) do keys[i] = r.k end
+  check.equal(table.concat(keys, " "), "a1 a2 b1 b2", "reading order")
+  local items = { rack("a", 0, 0), rack("b", 0, 200), rack("c", 0, 400), rack("d", 300, 200) }
+  check.equal(#Map.in_range(0, items, items[1], items[3]), 3, "range takes the racks between")
 end)
 
 DCT.test("racks are readable", function(check)

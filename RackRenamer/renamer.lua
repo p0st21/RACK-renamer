@@ -7,11 +7,19 @@
 --     {n:3}         running number padded to 3 digits: 001, 002 ... ({n:02} works too)
 --     {old}         the name the rack shows now
 --     {auto}        the game's automatic name, e.g. "Rack 01"
---     {group}       the rack's group number
+--     {group}       the rack's group letter as the game shows it (A, B, ...), empty without a group
 --     {{ and }}     a literal { or }
 local M = {}
 
 local TOKENS = { n = true, old = true, auto = true, group = true }
+
+-- The game stores a rack's group as a number: 0 is no group, 1 is A, 2 is B, ... Returns "" for no group.
+function M.group_label(g)
+  g = math.tointeger(tonumber(g)) or 0
+  if g <= 0 then return "" end
+  if g <= 26 then return string.char(64 + g) end
+  return tostring(g)
+end
 
 -- Returns a spec table, or nil and a message for the player.
 function M.parse(text)
@@ -96,7 +104,7 @@ function M.render(spec, rack, index, opts)
       elseif p.token == "auto" then
         buf[#buf + 1] = rack.auto or ""
       elseif p.token == "group" then
-        buf[#buf + 1] = tostring(rack.group or 0)
+        buf[#buf + 1] = M.group_label(rack.group)
       end
     end
     out = table.concat(buf)
@@ -131,6 +139,17 @@ function M.matches(query, ...)
     if not hay:find(w, 1, true) then return false end
   end
   return true
+end
+
+-- The rack filter. "group B" (or "group none") picks racks of that group exactly; the other words must appear in
+-- the rack's name or automatic name. rack: { shown, auto, group }.
+function M.rack_matches(query, rack)
+  local want
+  local rest = tostring(query or ""):lower():gsub("group%s+(%S+)", function(x) want = x; return " " end)
+  local label = M.group_label(rack.group):lower()
+  if label == "" then label = "none" end
+  if want and want ~= label then return false end
+  return M.matches(rest, rack.shown or "", rack.auto or "", "group " .. label)
 end
 
 return M
