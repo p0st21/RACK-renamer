@@ -5,7 +5,7 @@
 -- pick every rack in the rectangle between them.
 --
 -- It adds its own widgets to the menu's list and registers them as clickable controls of the menu
--- (m.tree, m.list, m.controls, m:button_at). Those are internals of DCT ModKit 0.6.1's DCT.ui, not its public API:
+-- (m.tree, m.list, m.controls, m:button_at). Those are internals of DCT.ui (checked against DCT ModKit 0.8.4), not its public API:
 -- check them again when the ModKit changes.
 local Map = {}
 
@@ -124,7 +124,7 @@ local count = 0
 local function new(class, outer)
   count = count + 1
   local o = StaticConstructObject(StaticFindObject("/Script/UMG." .. class), outer, FName("RackRenamer_Map_" .. class .. count))
-  if not o or not o:IsValid() then error("could not create " .. class, 0) end
+  if not DCT.valid(o) then error("could not create " .. class, 0) end
   return o
 end
 
@@ -181,7 +181,19 @@ function Map.draw(m, opts)
   m.list:AddChild(pad)
 
   -- Map area -----------------------------------------------------------------------------------------------------
-  local frame = UI.box(tree, rgba(0.001, 0.003, 0.008, 0.95), s.InputOutline, s.SmallCornerRadius, 1,
+  -- The game's panel colours (DA_DCT_UIStyle.Panels): the map is an Inset, racks that match are Cards, the others
+  -- Window, hover shows the next brighter panel. The values after "or" are used if the style can't be read.
+  local function panel(kind, fill, outline)
+    local p = s.panels and s.panels[kind]
+    return { fill = p and p.fill or fill, outline = p and p.outline or outline }
+  end
+  local WINDOW, CARD, INSET, HIGHLIGHT = 0, 1, 2, 3
+  local inset = panel(INSET, rgba(0.001, 0.003, 0.008, 0.95), s.InputOutline)
+  local card = panel(CARD, rgba(0.02, 0.06, 0.16), s.InputOutline)
+  local window = panel(WINDOW, rgba(0.008, 0.012, 0.02), rgba(0.02, 0.03, 0.05))
+  local highlight = panel(HIGHLIGHT, rgba(0.05, 0.14, 0.34), s.InputOutline)
+
+  local frame = UI.box(tree, inset.fill, inset.outline, s.SmallCornerRadius, 1,
     { Left = 0, Top = 0, Right = 0, Bottom = 0 })
   frame:SetClipping(CLIP)
   local canvas = new("CanvasPanel", tree)
@@ -209,8 +221,8 @@ function Map.draw(m, opts)
 
   local colors = {
     picked = s.Accent, pickedh = s.AccentBright,
-    match = rgba(0.02, 0.06, 0.16), matchh = rgba(0.05, 0.14, 0.34),
-    other = rgba(0.008, 0.012, 0.02), otherh = rgba(0.03, 0.04, 0.06),
+    match = card.fill, matchh = highlight.fill,
+    other = window.fill, otherh = card.fill,
   }
   local boxes, drawn = {}, 0
   for i, it in ipairs(opts.items) do
@@ -222,7 +234,7 @@ function Map.draw(m, opts)
       drawn = drawn + 1
       local kind = it.picked and "picked" or (it.match and "match" or "other")
       local anchor = state.anchor == it.key
-      local outline = anchor and s.Warning or (it.match and s.InputOutline or rgba(0.02, 0.03, 0.05))
+      local outline = anchor and s.Warning or (it.match and card.outline or window.outline)
       local b = UI.box(tree, colors[kind], outline, math.min(4, w / 4, h / 4), anchor and 2 or 1,
         { Left = 2, Top = 0, Right = 2, Bottom = 0 })
       b:SetClipping(CLIP)
@@ -287,7 +299,7 @@ function Map.draw(m, opts)
         if x.box:IsHovered() then now = x; break end
       end
       if now == last_hover then return end
-      if last_hover and last_hover.box:IsValid() then last_hover.box:SetBrushColor(last_hover.fill) end
+      if last_hover and DCT.valid(last_hover.box) then last_hover.box:SetBrushColor(last_hover.fill) end
       if now then now.box:SetBrushColor(now.hover) end
       last_hover = now
       local text = now and (now.item.shown .. (now.item.detail and ("  -  " .. now.item.detail) or "")) or base_hint

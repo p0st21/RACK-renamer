@@ -4,7 +4,7 @@
   "version": "0.1.1",
   "author": "p0st21",
   "description": "Rename many server racks at once: pick racks, then give them names from a pattern such as 'Row A-{n:02}', or find and replace. Ctrl+R opens it (change the key if you use UE4SS hot reload, which also uses Ctrl+R). Uses the game's own rename, so names are saved like normal renames.",
-  "min_modkit": "0.6.1",
+  "min_modkit": "0.8.4",
   "multiplayer": "host_only",
   "settings": [
     { "key": "key", "type": "key", "default": "R", "label": { "en": "Menu key" } },

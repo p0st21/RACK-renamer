@@ -85,7 +85,7 @@ local function can_write()
   if not DCT.game_state() then return false, "No save is loaded." end
   if not DCT.has_authority() then return false, "Only the host can rename racks in co-op." end
   local pc = DCT.player()
-  if not pc or not pc:IsValid() then return false, "No local player found." end
+  if not DCT.valid(pc) then return false, "No local player found." end
   return true, pc
 end
 
@@ -96,7 +96,7 @@ local function rename_all(changes)
   local done, problems, undo = 0, {}, {}
   for _, c in ipairs(changes) do
     local r = c.info
-    if not r.obj:IsValid() then
+    if not DCT.valid(r.obj) then
       problems[#problems + 1] = r.shown .. ": the rack is gone"
     else
       local called, err = pcall(function() pc:ServerRenameRack(r.obj, c.name) end)
@@ -122,10 +122,9 @@ local function result_note(verb, done, problems)
   return s
 end
 
--- The game's own toast in the corner of the screen (DCTPlayerController:ClientShowToast).
-local TOAST_OK, TOAST_WARN = 1, 2          -- EDCTUIState
+-- A message in the game's notification corner, through the ModKit's shared toast queue.
 local function toast(kind, text)
-  local ok = pcall(function() DCT.player():ClientShowToast(kind, FName("None"), FText(text), 0, 0) end)
+  local ok = pcall(DCT.toast, text, kind)
   if not ok then DCT.log("%s", text) end
 end
 
@@ -171,10 +170,10 @@ local function run_confirmed()
   if #problems == 0 then
     picked, mode = {}, "select"
     menu:close()
-    toast(TOAST_OK, text)
+    toast("success", text)
   else
     note = text
-    toast(TOAST_WARN, text)
+    toast("warning", text)
     menu:refresh()
   end
 end

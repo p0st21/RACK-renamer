@@ -12,7 +12,7 @@ show everywhere the game shows rack names.
 
 - DataCenter Tycoon (Windows, Steam)
 - [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS/releases) 4.0.0 or newer
-- [DCT ModKit](https://github.com/MajinBarx/DCTModKit) 0.6.1 or newer
+- [DCT ModKit](https://github.com/MajinBarx/DCTModKit) 0.8.4 or newer
 
 The [DCT Launcher](https://github.com/MajinBarx/DCT-Launcher) can install UE4SS and the DCT ModKit for you.
 
